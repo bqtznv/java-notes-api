@@ -1,7 +1,7 @@
 variable "image" {
   description = "The published Java Notes API image pinned to its full Git commit SHA."
   type        = string
-  default     = "ghcr.io/bqtznv/java-notes-api:f3183062a2206daf4091c15dc971710442505e37"
+  default     = "ghcr.io/bqtznv/java-notes-api:8b7bf601021c053fd000177d33f09aa2254a1ed3"
 }
 
 variable "internal_port" {
