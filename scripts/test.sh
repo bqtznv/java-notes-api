@@ -3,7 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-mkdir -p build
-javac -d build src/Server.java src/Tests.java
+mvn -q compile dependency:copy-dependencies
 
-java -cp build Tests
+java -cp 'target/classes:target/dependency/*' Tests
