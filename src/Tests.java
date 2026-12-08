@@ -55,6 +55,26 @@ public class Tests {
                     HttpResponse.BodyHandlers.ofString()
             );
             check("notes count is three", notes.body().equals("3"));
+
+            String before = client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/metrics")).build(),
+                    HttpResponse.BodyHandlers.ofString()).body();
+            check("counter and histogram exposed", before.contains("# TYPE http_requests_total counter")
+                    && before.contains("# TYPE http_request_duration_seconds histogram"));
+            for (int i = 0; i < 30; i++) {
+                client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/healthz")).build(),
+                        HttpResponse.BodyHandlers.discarding());
+                client.send(HttpRequest.newBuilder(URI.create(baseUrl + "/unknown/" + i)).build(),
+                        HttpResponse.BodyHandlers.discarding());
+            }
+            HttpResponse<String> metrics = client.send(
+                    HttpRequest.newBuilder(URI.create(baseUrl + "/metrics")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            check("metrics content type", metrics.statusCode() == 200
+                    && metrics.headers().firstValue("Content-Type").orElse("").contains("text/plain"));
+            check("traffic counted", metrics.body().contains("http_requests_total{method=\"GET\",route=\"/healthz\",code=\"200\",} 31.0"));
+            check("histogram counts traffic", metrics.body().contains("http_request_duration_seconds_count{method=\"GET\",route=\"/healthz\",} 31.0"));
+            check("unknown routes stay bounded", !metrics.body().contains("/unknown/")
+                    && metrics.body().contains("route=\"unmatched\""));
         } finally {
             server.stop(0);
         }

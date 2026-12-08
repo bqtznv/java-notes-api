@@ -5,6 +5,7 @@ A small HTTP service written in Java for the INF 345 M1 project.
 ## Requirements
 
 - JDK 11 or newer
+- Maven 3.9 or newer (dependencies are pinned in `pom.xml`)
 
 ## Run
 
@@ -31,6 +32,7 @@ PORT=4567 ./scripts/run.sh
 - `GET /` returns service information
 - `GET /healthz` returns `200` and `ok`
 - `GET /notes` returns the number of notes
+- `GET /metrics` returns Prometheus metrics
 
 ## What it does
 
@@ -99,3 +101,43 @@ restart only when the configuration changes. The second normal run must have
 `changed=0`; check mode previews a port change without editing the file.
 The **Ansible** workflow verifies the syntax and runs the playbook twice,
 failing if the second run changes anything or matches no hosts.
+
+## Observability (M6, Week 12)
+
+The service uses the Prometheus Java client from `pom.xml`; Maven includes it in
+the Docker image. `http_requests_total` counts real requests with `method`,
+`route` and `code` labels. `http_request_duration_seconds` records their duration
+in histogram buckets with `method` and `route` labels. Unknown URLs share the
+`unmatched` route, so random paths cannot create unlimited time series. Each
+request writes one JSON log record with the bounded route and no credentials.
+
+A histogram preserves a latency distribution and supports p95 across replicas;
+an average alone hides slow requests. Request counts become requests per second
+with `rate()`. Kubernetes scrape annotations live on `spec.template.metadata`
+because Prometheus discovers Pods, and the template supplies their annotations.
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --build
+curl http://localhost:8080/healthz
+curl http://localhost:8080/metrics
+```
+
+Open Prometheus at `http://localhost:9090` and Grafana at `http://localhost:3000`.
+The stack binds to loopback and permits anonymous Grafana access for local lab
+use. Prometheus scrapes `app:8080/metrics` every five seconds. Grafana loads the
+Prometheus data source and `dashboards/notes.json` automatically. The dashboard
+shows request rate by route, 5xx error share, p95 latency and `up{job="app"}`.
+Generate requests to `/healthz` and an unknown path to populate the panels.
+
+Recreate Grafana to verify provisioning persists from Git:
+
+```bash
+docker compose -f monitoring/compose.yaml up -d --force-recreate grafana
+docker compose -f monitoring/compose.yaml down
+```
+
+The **M6** pull-request workflow builds the image, runs the official grader with
+no internet available to the application, uses checksum-verified Prometheus and
+promtool 3.13.3, and runs the Terraform checks. It also verifies the provisioned
+monitoring stack. The marker and Week 11 checker are downloaded to the runner's
+temporary directory and are never committed to this repository.
