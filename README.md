@@ -44,6 +44,51 @@ To roll back a deployment, run `git revert <commit>` for the commit that changed
 deployed image, then push the revert commit to `main`. Argo CD automatically syncs the
 repository and restores the previous pinned image version.
 
+## Deploy to Kubernetes with Argo CD
+
+Prerequisites: Docker Desktop, a running Kubernetes cluster, `kubectl` configured
+for that cluster, and Argo CD installed in the `argocd` namespace. Check the
+selected context with `kubectl config current-context` before making changes.
+For a new local cluster, `kind create cluster --name inf345` is one option;
+install Argo CD separately using its official installation instructions.
+
+The Deployment requires an `app-secret` with an `API_KEY` key in the `default`
+namespace. Create it only if it does not already exist; never commit its value:
+
+```bash
+kubectl -n default get secret app-secret
+```
+
+If it is absent, choose a local lab value and enter it without echoing it:
+
+```zsh
+read -rs 'API_KEY?API_KEY: '; echo
+kubectl -n default create secret generic app-secret --from-literal="API_KEY=$API_KEY"
+unset API_KEY
+```
+
+Then apply the Application and verify it:
+
+```bash
+kubectl apply -f argocd/application.yaml
+kubectl -n default rollout status deployment/java-notes-api --timeout=180s
+kubectl -n argocd get application java-notes-api
+kubectl -n default get pods -l app=java-notes-api
+kubectl -n default get service java-notes-api
+```
+
+The `read` command above is for zsh; in bash use `read -rs -p 'API_KEY: ' API_KEY`.
+Argo CD tracks `main` and automatically synchronizes `k8s/`. To change the
+deployed version, first ensure CI has published the desired commit's image, then
+commit its full SHA tag in `k8s/deployment.yaml` and push the change. The Git
+revision Argo CD syncs can therefore differ from the source SHA in the image tag.
+
+To inspect the app locally, run `kubectl -n default port-forward
+service/java-notes-api 18080:80` in a terminal, then open
+`http://localhost:18080/` or `http://localhost:18080/healthz`. Keep the
+port-forward running. See [the assessment rehearsal guide](docs/ASSESSMENT.md)
+for dashboard setup, verification and the eight live changes.
+
 ## Infrastructure as code (M6, Week 11)
 
 `infra/` runs the published, SHA-pinned Java Notes API image with Terraform
