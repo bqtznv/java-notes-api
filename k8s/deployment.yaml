@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          image: ghcr.io/bqtznv/java-notes-api:8b7bf601021c053fd000177d33f09aa2254a1ed3
+          image: ghcr.io/bqtznv/java-notes-api:b553e93ee5c3901a0e75852f14f668cb560bf655
           ports:
             - name: http
               containerPort: 8080
