@@ -2,7 +2,7 @@ FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml ./
 COPY src/ src/
-RUN mvn -B -q compile dependency:copy-dependencies
+RUN mvn -B -q compile org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
